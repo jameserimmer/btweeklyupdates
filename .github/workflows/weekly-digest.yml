@@ -1,0 +1,63 @@
+name: Weekly BT & Telecom Digest
+
+on:
+  # Two UTC triggers so the run lands at 08:00 UK local time year-round:
+  # 08:00 UTC covers GMT (winter), 07:00 UTC covers BST (summer). The
+  # check-time step below skips whichever one doesn't match local 08:00.
+  schedule:
+    - cron: "0 8 * * 1"
+    - cron: "0 7 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  run-digest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check it's 08:00 UK local time
+        id: check-time
+        run: |
+          hour=$(TZ="Europe/London" date +%H)
+          if [ "$hour" = "08" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.check-time.outputs.should_run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        if: steps.check-time.outputs.should_run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        if: steps.check-time.outputs.should_run == 'true'
+        run: npm ci
+
+      - name: Run digest
+        if: steps.check-time.outputs.should_run == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          GRAPH_TENANT_ID: ${{ secrets.GRAPH_TENANT_ID }}
+          GRAPH_CLIENT_ID: ${{ secrets.GRAPH_CLIENT_ID }}
+          GRAPH_CLIENT_SECRET: ${{ secrets.GRAPH_CLIENT_SECRET }}
+          SENDER_MAILBOX: ${{ secrets.SENDER_MAILBOX }}
+          HOLD_MODE: ${{ vars.HOLD_MODE }}
+          OWNER_EMAIL: ${{ vars.OWNER_EMAIL }}
+        run: npm run run:digest
+
+      - name: Commit archive and log updates
+        if: steps.check-time.outputs.should_run == 'true'
+        run: |
+          git config user.name "bt-digest-bot"
+          git config user.email "actions@github.com"
+          git add archive/ logs/
+          git diff --cached --quiet || git commit -m "Weekly digest run $(date -u +%Y-%m-%d)"
+          git push

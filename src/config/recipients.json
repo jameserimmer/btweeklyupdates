@@ -1,0 +1,6 @@
+{
+  "owner": "james.rimmer@northhighland.com",
+  "btAccountTeam": [],
+  "subscribers": [],
+  "_notes": "Stub config. Replace btAccountTeam/subscribers with real addresses, or swap this file's loader (src/data/recipients.ts) for a SharePoint list / MS Form fetch later without touching send logic."
+}
