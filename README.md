@@ -9,8 +9,8 @@ implemented and what you need to configure before it can run for real.
 1. `src/agent/research.ts` calls the Claude API with the web search tool to
    find and rank this week's BT/telecom news, returning structured JSON.
 2. `src/guardrail/guardrail.ts` applies the "3+ verified items" rule.
-3. `src/render/email.ts` renders the branded HTML email; `src/send/graph.ts`
-   sends it via Microsoft Graph.
+3. `src/render/email.ts` renders the branded HTML email;
+   `src/send/powerAutomate.ts` sends it via a Power Automate flow.
 4. `src/render/archive.ts` and `src/log/log.ts` write the archive page and
    run log to disk.
 5. `.github/workflows/weekly-digest.yml` runs the whole thing every Monday
@@ -23,17 +23,36 @@ of real output before it goes to the actual distribution list.
 
 ## Still stubbed — fill in before going live
 
-- `.env` (copy from `.env.example`): `ANTHROPIC_API_KEY`, `GRAPH_TENANT_ID`,
-  `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`, `SENDER_MAILBOX`.
+- `.env` (copy from `.env.example`): `ANTHROPIC_API_KEY`,
+  `POWER_AUTOMATE_WEBHOOK_URL` (see below for how to get this).
 - `src/config/recipients.json`: real `btAccountTeam` / `subscribers`
   addresses (currently empty arrays).
 - `src/index.ts`: `archiveUrl` and `unsubscribeUrl` are placeholders —
   update once the archive is published (e.g. GitHub Pages URL) and the
   opt-out mechanism exists.
-- Azure AD app registration for Graph sending: needs `Mail.Send`
-  **application** permission (not delegated) with admin consent, on an app
-  whose credentials go into `GRAPH_CLIENT_ID`/`GRAPH_CLIENT_SECRET`, and a
-  shared mailbox for `SENDER_MAILBOX`. This requires your IT/Azure AD admin.
+- `ANTHROPIC_API_KEY`: needs an Anthropic Console API account — check with
+  IT/finance whether North Highland already has one for automation use
+  cases before creating a new one (this is a metered, billed key, separate
+  from individual Claude Code/Cowork seats).
+
+## Setting up the Power Automate flow (no IT/admin needed)
+
+This sends mail through your own already-connected Outlook account — no
+Azure AD app registration or admin consent required.
+
+1. Go to [make.powerautomate.com](https://make.powerautomate.com) → **My flows** → **New flow** → **Instant cloud flow**.
+2. Trigger: **"When an HTTP request is received"**.
+3. In the trigger, click **"Use sample payload to generate schema"** and paste:
+   ```json
+   { "to": ["someone@northhighland.com"], "subject": "Example", "htmlBody": "<p>Example</p>" }
+   ```
+4. Add a step: **Office 365 Outlook → Send an email (V2)**.
+   - **To**: `join(triggerBody()?['to'], ';')` (switch that field to expression/dynamic-content mode).
+   - **Subject**: dynamic content → `subject`.
+   - **Body**: dynamic content → `htmlBody`.
+   - Under "Show advanced options", set **Is HTML** to **Yes**.
+5. Save the flow. Open the trigger step again — it now shows an **HTTP POST URL**. Copy it.
+6. That URL is `POWER_AUTOMATE_WEBHOOK_URL` — put it in your local `.env` and in the GitHub repo secret of the same name (see below). Treat it like a password: anyone with the URL can trigger an email send through your account.
 
 ## Local development
 
@@ -48,8 +67,8 @@ npm run run:digest
 ## GitHub Actions
 
 The workflow needs these **Repository secrets** (Settings → Secrets and
-variables → Actions → Secrets): `ANTHROPIC_API_KEY`, `GRAPH_TENANT_ID`,
-`GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`, `SENDER_MAILBOX`.
+variables → Actions → Secrets): `ANTHROPIC_API_KEY`,
+`POWER_AUTOMATE_WEBHOOK_URL`.
 
 And these **Repository variables** (same page, Variables tab):
 `ANTHROPIC_MODEL` (e.g. `claude-sonnet-5`), `HOLD_MODE` (`true`/`false`),

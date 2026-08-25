@@ -12,10 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",
-    "@azure/msal-node": "^2.13.1",
-    "@microsoft/microsoft-graph-client": "^3.0.7",
     "dotenv": "^16.4.5",
-    "isomorphic-fetch": "^3.0.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {

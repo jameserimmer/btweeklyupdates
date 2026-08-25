@@ -11,7 +11,7 @@ import {
   renderHoldNoticeHtml,
   renderPublicDigestHtml,
 } from "./render/email.js";
-import { sendMail } from "./send/graph.js";
+import { sendMail } from "./send/powerAutomate.js";
 import { HOLD_MODE, OWNER_EMAIL } from "./config/constants.js";
 
 async function main(): Promise<void> {
